@@ -416,3 +416,14 @@ grant execute on function public.review_voter(uuid, boolean, text) to authentica
 grant execute on function public.cast_vote(uuid, uuid) to authenticated;
 grant execute on function public.admin_election_results(uuid) to authenticated;
 grant execute on function public.admin_election_turnout(uuid) to authenticated;
+
+-- Fonctions internes : utilisables par les règles RLS des comptes connectés,
+-- mais pas appelables par les visiteurs anonymes ni directement pour les triggers.
+revoke execute on function public.is_super_admin() from public, anon;
+revoke execute on function public.is_admin() from public, anon;
+revoke execute on function public.is_admin_for_community(text) from public, anon;
+revoke execute on function public.election_status(uuid) from public, anon;
+grant execute on function public.is_super_admin(), public.is_admin(),
+  public.is_admin_for_community(text), public.election_status(uuid) to authenticated;
+revoke execute on function public.candidates_guard() from public, anon, authenticated;
+revoke execute on function public.elections_guard() from public, anon, authenticated;

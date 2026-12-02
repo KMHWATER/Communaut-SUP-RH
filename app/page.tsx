@@ -171,12 +171,15 @@ export default function Home() {
     else { setBallot([]); setHasVoted(false); }
 
     if (adm) {
-      const keepAdmin = rows.find(r => r.id === adminElectionRef.current);
-      const adminId = keepAdmin?.id ?? open[0]?.id ?? rows[0]?.id ?? "";
+      // Les responsables de communauté ne voient que les scrutins clôturés (résultats).
+      const isSuper = adm.role === "super_admin";
+      const pool = isSuper ? rows : rows.filter(r => r.status === "closed");
+      const keepAdmin = pool.find(r => r.id === adminElectionRef.current);
+      const adminId = keepAdmin?.id ?? (isSuper ? open[0]?.id : undefined) ?? pool[0]?.id ?? "";
       if (adminId !== adminElectionRef.current) setAdminElection(adminId);
       const [voters] = await Promise.all([
         supabase.from("voter_profiles").select("*").eq("verification_status", "pending").order("created_at"),
-        loadAdminCandidates(adminId)
+        isSuper ? loadAdminCandidates(adminId) : Promise.resolve()
       ]);
       if (voters.error) setError(voters.error.message);
       setPending((voters.data as Profile[] | null) ?? []);
@@ -539,6 +542,8 @@ export default function Home() {
     (acc[r.community_id] ??= []).push(r); return acc;
   }, {});
 
+  const resultElections = admin?.role === "super_admin" ? elections : elections.filter(e => e.status === "closed");
+
   const roleLabel = admin?.role === "super_admin" ? "Administrateur principal"
     : admin ? `Responsable — ${adminCommunities.map(communityLabel).join(", ") || "aucune communauté"}` : "";
 
@@ -561,7 +566,7 @@ export default function Home() {
     {admin && <section className="admin-layout">
       <nav className="tabs" aria-label="Sections d’administration">
         <button className={tab === "validation" ? "selected" : ""} onClick={() => setTab("validation")}>Validations{pending.length ? ` (${pending.length})` : ""}</button>
-        <button className={tab === "management" ? "selected" : ""} onClick={() => setTab("management")}>Élections & candidats</button>
+        {admin.role === "super_admin" && <button className={tab === "management" ? "selected" : ""} onClick={() => setTab("management")}>Élections & candidats</button>}
         <button className={tab === "results" ? "selected" : ""} onClick={() => setTab("results")}>Résultats</button>
         <button className={tab === "vote" ? "selected" : ""} onClick={() => setTab("vote")}>Mon vote</button>
       </nav>
@@ -579,7 +584,7 @@ export default function Home() {
         </tbody></table></div> : <p className="empty">Aucun dossier en attente de validation.</p>}
       </section>}
 
-      {tab === "management" && <div className="management-grid">
+      {tab === "management" && admin.role === "super_admin" && <div className="management-grid">
         <section className="panel"><p className="eyebrow">SCRUTINS</p><h2>Élections</h2>
           {admin.role === "super_admin" ? <form className="stack" onSubmit={createElection}>
             <label>Nom de l’élection<input required minLength={3} maxLength={160} value={newElectionTitle} onChange={e => setNewElectionTitle(e.target.value)} placeholder="Ex. Élection du bureau 2027" /></label>
@@ -631,11 +636,13 @@ export default function Home() {
 
       {tab === "results" && <section className="panel"><p className="eyebrow">DÉPOUILLEMENT</p><h2>Résultats</h2>
         <p className="muted">{admin.role === "super_admin" ? "Vous pouvez consulter les résultats à tout moment." : "Les résultats de vos communautés sont disponibles après la clôture du scrutin."}</p>
+        {resultElections.length === 0 ? <p className="empty">Aucun scrutin clôturé pour l’instant. Les résultats apparaîtront ici à la fin du vote.</p> : <>
         <div className="result-controls">
-          <select value={adminElection} onChange={e => setAdminElection(e.target.value)}>{elections.map(e => <option key={e.id} value={e.id}>{e.title} — {electionStatusLabel[e.status]}</option>)}</select>
+          <select value={adminElection} onChange={e => setAdminElection(e.target.value)}>{resultElections.map(e => <option key={e.id} value={e.id}>{e.title} — {electionStatusLabel[e.status]}</option>)}</select>
           <button className="primary" disabled={!adminElection || busy} onClick={() => void loadResults()}>Afficher les résultats</button>
         </div>
         {results === null && <p className="empty">Sélectionnez une élection pour consulter les résultats autorisés.</p>}
+        </>}
         {results !== null && results.length === 0 && <p className="empty">Aucun candidat dans votre périmètre pour cette élection.</p>}
         {results !== null && Object.entries(resultsByCommunity).map(([cid, rows]) => {
           const total = rows.reduce((s, r) => s + r.votes, 0);

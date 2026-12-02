@@ -8,7 +8,7 @@ Site web Next.js en français, branché sur Supabase (base de données + comptes
 - Validation / rejet des dossiers par les responsables de chaque communauté
 - Bulletin limité à la communauté validée, un seul vote par compte et par élection
 - Élections : brouillon → ouverte → clôturée (sans retour en arrière)
-- Candidats : ajout, retrait, photo, import des 7 candidatures initiales — modifiables uniquement en brouillon
+- Candidats : ajout, retrait, photo, import des 7 candidatures initiales — réservé à l’administrateur principal, modifiables uniquement en brouillon
 - Résultats par communauté avec pourcentages et taux de participation
 - Les administrateurs peuvent aussi voter (onglet « Mon vote »), leur dossier étant validé par un autre responsable
 
@@ -26,7 +26,7 @@ Toutes les règles sont vérifiées côté serveur (Supabase), pas seulement dan
 
 ### 1. Supabase — base de données
 1. Créez un projet sur [supabase.com](https://supabase.com) (région Europe conseillée).
-2. Dans **SQL Editor**, exécutez `supabase/migrations/001_initial_schema.sql`, puis `002_admin_workflows.sql`. Les deux fichiers peuvent être relancés sans risque.
+2. Dans **SQL Editor**, exécutez dans l’ordre `001_initial_schema.sql`, `002_admin_workflows.sql` puis `003_candidates_super_admin_only.sql` (dossier `supabase/migrations`). Ces fichiers peuvent être relancés sans risque.
 3. Dans **Project Settings → API**, notez l’**URL du projet** et la clé **anon public**.
 
 ### 2. Supabase — comptes et e-mails

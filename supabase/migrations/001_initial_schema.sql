@@ -24,7 +24,8 @@ insert into public.communities(id, label) values
   ('RDC', 'République démocratique du Congo'),
   ('GABON', 'Gabon'),
   ('BENIN', 'Bénin'),
-  ('COTE_IVOIRE', 'Côte d’Ivoire')
+  ('COTE_IVOIRE', 'Côte d’Ivoire'),
+  ('MAROC', 'Maroc')
 on conflict (id) do update set label = excluded.label;
 
 create table if not exists public.app_admins (

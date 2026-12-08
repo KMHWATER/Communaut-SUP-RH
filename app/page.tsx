@@ -8,7 +8,8 @@ const communities = [
   { id: "RDC", label: "République démocratique du Congo" },
   { id: "GABON", label: "Gabon" },
   { id: "BENIN", label: "Bénin" },
-  { id: "COTE_IVOIRE", label: "Côte d’Ivoire" }
+  { id: "COTE_IVOIRE", label: "Côte d’Ivoire" },
+  { id: "MAROC", label: "Maroc" }
 ];
 
 type Status = "pending" | "approved" | "rejected";
@@ -38,7 +39,9 @@ const initialCandidates = [
   { display_name: "Joseph BISIMWA", community_id: "RDC", manifesto: "Président — « Ramenons le Congo à son prime »", photo_url: "/joseph-bisimwa.jpeg" },
   { display_name: "Gaël LWAMBA MAYANGA", community_id: "RDC", manifesto: "Président — « Écrivons un avenir meilleur ensemble »", photo_url: "/gael-lwamba-mayanga.jpeg" },
   { display_name: "Defi KASONGO", community_id: "RDC", manifesto: "Président — « Une communauté. Une vision. Un avenir. »", photo_url: "/defi-kasongo.jpeg" },
-  { display_name: "Ilvert Darryl ABESSOLE NANDA", community_id: "GABON", manifesto: "Président — « L’avenir c’est vous, votre voix compte, pas mon intérêt mais le vôtre. »", photo_url: "/ilvert-darryl-abessole-nanda.jpeg" }
+  { display_name: "Ilvert Darryl ABESSOLE NANDA", community_id: "GABON", manifesto: "Président — « L’avenir c’est vous, votre voix compte, pas mon intérêt mais le vôtre. »", photo_url: "/ilvert-darryl-abessole-nanda.jpeg" },
+  { display_name: "Bi Gauhid David Emmanuel Junior TRA", community_id: "COTE_IVOIRE", manifesto: "Président — « Rassembler sans imposer, avancer ensemble et donner à chacun sa place. Avec BeeMan, on préside avec classe ! »", photo_url: "/bi-gauhid-david-emmanuel-junior-tra.jpeg" },
+  { display_name: "Maroua ICHOUA", community_id: "MAROC", manifesto: "Présidente — « Pas juste une présidente, mais votre voix et votre force. »", photo_url: "/maroua-ichoua.jpeg" }
 ];
 
 const communityLabel = (id: string | null | undefined) => communities.find(c => c.id === id)?.label ?? id ?? "Non renseignée";
@@ -378,9 +381,11 @@ export default function Home() {
   async function importInitialCandidates() {
     if (!supabase) return;
     if (!adminElection) { setError("Sélectionnez d'abord une élection."); return; }
+    const prepared = initialCandidates.filter(c => c.community_id === newCandidateCommunity);
+    if (!prepared.length) { setError(`Aucune candidature préparée pour ${communityLabel(newCandidateCommunity)}.`); return; }
     const ok = await ask({
       title: "Importer les candidatures",
-      message: "Ajouter les 7 candidatures initiales à l’élection sélectionnée ? Les noms déjà présents seront ignorés.",
+      message: `Ajouter à « ${adminElectionRow?.title ?? "l’élection sélectionnée"} » les ${prepared.length} candidature(s) préparée(s) pour ${communityLabel(newCandidateCommunity)} : ${prepared.map(c => c.display_name).join(", ")} ? Les noms déjà présents seront ignorés.`,
       confirmLabel: "Importer"
     });
     if (ok === null) return;
@@ -389,14 +394,14 @@ export default function Home() {
       const { data: existing, error: readError } = await supabase.from("candidates").select("display_name").eq("election_id", adminElection);
       if (readError) throw readError;
       const existingNames = new Set((existing ?? []).map((c: { display_name: string }) => c.display_name.toLocaleLowerCase("fr")));
-      const toInsert = initialCandidates
+      const toInsert = prepared
         .filter(c => !existingNames.has(c.display_name.toLocaleLowerCase("fr")))
         .map(c => ({ ...c, election_id: adminElection }));
       if (toInsert.length) {
         const { error: insertError } = await supabase.from("candidates").insert(toInsert);
         if (insertError) throw insertError;
       }
-      setNotice(`${toInsert.length} candidature(s) ajoutée(s).${toInsert.length < initialCandidates.length ? " Les candidatures déjà présentes ont été ignorées." : ""}`);
+      setNotice(`${toInsert.length} candidature(s) ajoutée(s).${toInsert.length < prepared.length ? " Les candidatures déjà présentes ont été ignorées." : ""}`);
       await loadAdminCandidates(adminElection);
     } catch (e) { setError(errorMessage(e, "Import des candidatures impossible.")); }
     finally { setBusy(false); }
@@ -619,7 +624,7 @@ export default function Home() {
             {adminElectionRow.status !== "draft"
               ? <p className="hint">Les candidats ne peuvent plus être modifiés : le scrutin est {electionStatusLabel[adminElectionRow.status].toLowerCase()}.</p>
               : <>
-                {admin.role === "super_admin" && <div className="import-box"><p>Les 7 candidatures reçues sont préparées avec leur communauté, leur slogan et les photos disponibles.</p><button type="button" className="outline" disabled={busy} onClick={() => void importInitialCandidates()}>Importer les 7 candidatures initiales</button></div>}
+                {admin.role === "super_admin" && <div className="import-box"><p>Les candidatures reçues sont préparées avec leur slogan et leur photo. Choisissez la communauté dans le champ « Communauté » ci-dessous, puis importez ses candidats.</p><button type="button" className="outline" disabled={busy || !initialCandidates.some(c => c.community_id === newCandidateCommunity)} onClick={() => void importInitialCandidates()}>Importer les candidatures prévues pour {communityLabel(newCandidateCommunity)} ({initialCandidates.filter(c => c.community_id === newCandidateCommunity).length})</button></div>}
                 <h3 className="subheading">Ajouter un candidat</h3>
                 {manageableCommunities.length === 0 ? <p className="muted">Aucune communauté ne vous est attribuée.</p> :
                 <form className="stack" onSubmit={createCandidate}>
